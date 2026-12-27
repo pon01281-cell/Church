@@ -8,3 +8,8 @@
 - 한 기기당 하루에 하트 하나입니다 (기기마다 고유 id를 브라우저에 저장).
 - 하트 상태는 Firebase Firestore `church-71d03`의 `word_heat/YYYY-MM-DD` 문서(`hearts` 배열)에 저장됩니다.
 - 최근 7일 기록은 아래 칸에 표시됩니다.
+
+## 알림 (웹 푸시)
+- 하트가 5개 모여 100℃가 되면 알림을 켠 기기로 웹 푸시가 갑니다.
+- 켜는 법: 아이폰은 Safari 공유 → 홈 화면에 추가 → 그 아이콘으로 열고 "🔔 100℃ 되면 알림 받기" → 허용. 안드로이드는 Chrome에서 버튼 → 허용.
+- 구독 정보는 Firestore `word_heat_subs/<기기id>`에 저장(`endpoint`·`p256dh`·`auth`·`ua`), 보내는 스크립트는 워크스페이스 `/workspace/word100/send_push.py` (VAPID 개인키는 저장소 밖).
