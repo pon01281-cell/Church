@@ -1,0 +1,15 @@
+{
+  "name": "말씀 100℃",
+  "short_name": "말씀 100℃",
+  "description": "5명이 하트를 누르면 100℃가 되는 말씀 읽기",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1424",
+  "theme_color": "#0e1424",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

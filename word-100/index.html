@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#0e1424">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="말씀 100℃">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>말씀 100℃</title>
 <style>
 :root{
@@ -84,6 +86,9 @@ h1 .hot{background:linear-gradient(90deg,#ffb347,#ff4d6d);-webkit-background-cli
   box-shadow:0 18px 40px -22px rgba(0,0,0,.7), inset 0 -10px 28px rgba(10,10,20,.35);
 }
 .hint{margin-top:14px;min-height:22px;font-size:14.5px;font-weight:600;color:var(--mute);text-align:center;padding:0 8px}
+.noti{margin-top:16px;padding:12px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .1s,background .2s,border-color .2s,color .2s}
+.noti:active{transform:scale(.97)}
+.noti.on{background:rgba(74,222,128,.16);border-color:rgba(74,222,128,.45);color:#b7f7cf}
 .history{display:flex;gap:6px;width:100%;margin-top:auto;padding:26px 0 calc(18px + env(safe-area-inset-bottom))}
 .hcell{flex:1;min-width:0;text-align:center;padding:8px 0;border-radius:13px;background:rgba(255,255,255,.05);font-size:11px;line-height:1.35;color:rgba(246,239,235,.55);white-space:nowrap}
 .hcell span{display:block}
@@ -133,6 +138,7 @@ h1 .hot{background:linear-gradient(90deg,#ffb347,#ff4d6d);-webkit-background-cli
   <section class="action">
     <button id="heartBtn" type="button" aria-label="오늘 말씀 읽었어요"></button>
     <div class="hint" id="hint"></div>
+    <button id="notiBtn" class="noti" type="button" hidden></button>
   </section>
 
   <section class="history" id="history" aria-label="최근 7일"></section>
@@ -443,7 +449,75 @@ h1 .hot{background:linear-gradient(90deg,#ffb347,#ff4d6d);-webkit-background-cli
 
   $('#celClose').addEventListener('click',closeCel);
 
+  /* ── 웹 푸시 알림 ── */
+  var VAPID_PUBLIC='BJTPdFws98JWcKfhm4mnCsGbC4vq9bnm31pzJAyy5nGBour5xD8VviOXvcTcA5ZMPEeeCENcnVOFvrb87-_GDsg';
+  var notiBtn=$('#notiBtn');
+  var isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;}
+  function pushSupport(){return ('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);}
+  function urlB64ToUint8Array(s){
+    var pad='='.repeat((4-s.length%4)%4);
+    var b=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));
+    var a=new Uint8Array(b.length);
+    for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+    return a;
+  }
+  function saveSub(sub){
+    var j=sub.toJSON();
+    var id=MY.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60);
+    var url=BASE+'/word_heat_subs/'+encodeURIComponent(id);
+    var body={fields:{endpoint:{stringValue:j.endpoint},p256dh:{stringValue:j.keys.p256dh},auth:{stringValue:j.keys.auth},ua:{stringValue:(navigator.userAgent||'').slice(0,200)}}};
+    return fetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);});
+  }
+  function reflectNoti(){
+    if(!notiBtn) return;
+    if(!pushSupport()){notiBtn.hidden=true;return;}
+    notiBtn.hidden=false;
+    if(!isStandalone()&&isIOS){notiBtn.textContent='🔔 100℃ 알림 받기';notiBtn.className='noti';return;}
+    var p=(window.Notification&&Notification.permission)||'default';
+    if(p==='granted'){notiBtn.textContent='🔔 알림 켜짐';notiBtn.className='noti on';}
+    else if(p==='denied'){notiBtn.textContent='🔕 알림이 꺼져 있어요';notiBtn.className='noti';}
+    else{notiBtn.textContent='🔔 100℃ 되면 알림 받기';notiBtn.className='noti';}
+  }
+  function refreshSub(){
+    if(!pushSupport()) return;
+    if(!isStandalone()&&isIOS) return;
+    if(Notification.permission!=='granted') return;
+    navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(reg){
+      return reg.pushManager.getSubscription();
+    }).then(function(sub){if(sub)return saveSub(sub);}).catch(function(){});
+  }
+  if(notiBtn){
+    notiBtn.addEventListener('click',function(){
+      if(!pushSupport()) return;
+      if(!isStandalone()&&isIOS){toast("아이폰은 공유 버튼 → '홈 화면에 추가' 후 그 아이콘으로 열면 알림을 켤 수 있어요");return;}
+      if(Notification.permission==='denied'){toast('브라우저 설정에서 이 사이트 알림을 허용해 주세요');return;}
+      var pReq=(Notification.permission==='granted')?Promise.resolve('granted'):Notification.requestPermission();
+      pReq.then(function(p){
+        if(p!=='granted'){toast('알림 권한이 필요해요');reflectNoti();return;}
+        return navigator.serviceWorker.register('sw.js').then(function(){
+          return navigator.serviceWorker.ready;
+        }).then(function(reg){
+          return reg.pushManager.getSubscription().then(function(sub){
+            if(sub) return sub;
+            return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8Array(VAPID_PUBLIC)});
+          });
+        }).then(function(sub){
+          return saveSub(sub);
+        }).then(function(){
+          reflectNoti();
+          toast('알림을 켰어요! 100℃ 되면 알려 드릴게요 🔔');
+        });
+      }).catch(function(e){
+        toast('알림을 켜지 못했어요. 다시 한번 눌러 주세요');
+        reflectNoti();
+      });
+    });
+  }
+
   updateDate();
+  reflectNoti();
+  refreshSub();
   render();
   loadHistory();
   refresh();
