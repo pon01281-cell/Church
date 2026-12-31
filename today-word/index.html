@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F7F3E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오늘의 말씀">
+<meta property="og:title" content="오늘의 말씀">
+<meta property="og:description" content="매일 한 장씩, 오늘 읽을 말씀">
+<title>오늘의 말씀</title>
+<style>
+:root{
+  --paper:#F7F3E8;
+  --ink:#263329;
+  --mute:#6c7a6c;
+  --line:#465B4A;
+  --btn:#ECE6D6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+  overflow-x:hidden;
+}
+main{
+  max-width:520px;margin:0 auto;
+  padding:calc(32px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom));
+  min-height:100vh;min-height:100dvh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;
+}
+.tag{
+  font-size:13px;letter-spacing:.18em;color:var(--mute);font-weight:700;
+}
+.date{font-size:15px;color:var(--mute);margin-top:10px}
+.book{
+  margin-top:34px;
+  font-size:clamp(30px,9vw,40px);font-weight:800;letter-spacing:-.02em;
+}
+.chapter{
+  display:flex;align-items:baseline;justify-content:center;gap:4px;
+  margin-top:4px;
+  font-size:clamp(78px,26vw,120px);font-weight:900;letter-spacing:-.05em;line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.chapter .won{font-size:.38em;font-weight:800;color:var(--line);margin-left:2px}
+.rule{
+  width:64px;height:3px;border-radius:2px;background:var(--line);opacity:.55;margin:26px 0 22px;
+}
+.progress{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.note{margin-top:18px;font-size:15px;color:var(--mute)}
+.note b{color:var(--ink);font-weight:700}
+.nav{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin-top:34px;
+}
+.nav button{
+  appearance:none;border:1px solid rgba(70,91,74,.25);background:var(--btn);color:var(--ink);
+  font-family:inherit;font-size:14px;font-weight:600;
+  padding:9px 16px;border-radius:999px;cursor:pointer;
+}
+.nav button:active{transform:scale(.97)}
+.nav .todayBtn{background:var(--line);color:#F7F3E8;border-color:var(--line)}
+.hidden{display:none!important}
+footer{margin-top:40px;font-size:12.5px;color:var(--mute);opacity:.85}
+</style>
+</head>
+<body>
+<main>
+  <div class="tag" id="tag">오늘의 말씀</div>
+  <div class="date" id="date"></div>
+  <div class="book" id="book"></div>
+  <div class="chapter"><span id="chap"></span><span class="won">장</span></div>
+  <div class="rule"></div>
+  <div class="progress" id="progress"></div>
+  <div class="note" id="note"></div>
+  <div class="nav">
+    <button type="button" id="prevBtn">‹ 어제</button>
+    <button type="button" id="todayBtn" class="todayBtn hidden">오늘</button>
+    <button type="button" id="nextBtn">내일 ›</button>
+  </div>
+  <footer>매일 한 장씩 · 오늘의 말씀</footer>
+</main>
+<script>
+(function(){
+  // 2026-12-31 (KST) = 누가복음 2장
+  var BASE = Date.UTC(2026, 11, 31);
+  var START_BOOK = '누가복음';
+  var START_CHAP = 2;
+
+  var PLAN = [
+    ['마태복음',28],['마가복음',16],['누가복음',24],['요한복음',21],
+    ['사도행전',28],['로마서',16],['고린도전서',16],['고린도후서',13],
+    ['갈라디아서',6],['에베소서',6],['빌립보서',4],['골로새서',4],
+    ['데살로니가전서',5],['데살로니가후서',3],['디모데전서',6],['디모데후서',4],
+    ['디도서',3],['빌레몬서',1],['히브리서',13],['야고보서',5],
+    ['베드로전서',5],['베드로후서',3],['요한일서',5],['요한이서',1],
+    ['요한삼서',1],['유다서',1],['요한계시록',22]
+  ];
+
+  var seq = [], START_IDX = 0;
+  PLAN.forEach(function(b){
+    for (var i = 1; i <= b[1]; i++) {
+      if (b[0] === START_BOOK && i === START_CHAP) START_IDX = seq.length;
+      seq.push([b[0], i, b[1]]);
+    }
+  });
+  var TOTAL = seq.length;
+
+  function kstDateUtc(nowMs){
+    var k = new Date(nowMs + 9 * 3600 * 1000);
+    return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate());
+  }
+  function fmt(dUtc){
+    var d = new Date(dUtc);
+    var w = ['일','월','화','수','목','금','토'][d.getUTCDay()];
+    return d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + w + '요일';
+  }
+
+  var offset = 0;
+  var tagEl = document.getElementById('tag');
+  var dateEl = document.getElementById('date');
+  var bookEl = document.getElementById('book');
+  var chapEl = document.getElementById('chap');
+  var progEl = document.getElementById('progress');
+  var noteEl = document.getElementById('note');
+  var todayBtn = document.getElementById('todayBtn');
+
+  function render(){
+    var target = kstDateUtc(Date.now()) + offset * 86400000;
+    var diff = Math.round((target - BASE) / 86400000);
+    var idx = (START_IDX + diff) % TOTAL;
+    if (idx < 0) idx += TOTAL;
+    var cur = seq[idx], nxt = seq[(idx + 1) % TOTAL];
+
+    tagEl.textContent = offset === 0 ? '오늘의 말씀' : (offset < 0 ? (Math.abs(offset) + '일 전 말씀') : (offset + '일 뒤 말씀'));
+    dateEl.textContent = fmt(target);
+    bookEl.textContent = cur[0];
+    chapEl.textContent = cur[1];
+    progEl.textContent = cur[0] + ' ' + cur[1] + ' / ' + cur[2] + '장';
+    noteEl.innerHTML = '다음 말씀은 <b>' + nxt[0] + ' ' + nxt[1] + '장</b>';
+    todayBtn.classList.toggle('hidden', offset === 0);
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', function(){ offset -= 1; render(); });
+  document.getElementById('nextBtn').addEventListener('click', function(){ offset += 1; render(); });
+  todayBtn.addEventListener('click', function(){ offset = 0; render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
